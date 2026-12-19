@@ -1,0 +1,1451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>3D Audio-Visual Gallery (VR, Textures & Background Music)</title>
+    <!-- Google Fonts for Museum UI -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,600;1,400&family=Courier+Prime:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600&family=Special+Elite&display=swap" rel="stylesheet">
+    
+    <!-- Import Map fixes VRButton and XRControllerModelFactory bare 'three' module import error -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --gold: #d4af37;
+            --gold-Soft: rgba(212, 175, 55, 0.35);
+            --glass-bg: rgba(18, 18, 22, 0.78);
+            --glass-border: rgba(255, 255, 255, 0.14);
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            user-select: none;
+            touch-action: none;
+            overscroll-behavior: none;
+        }
+
+        /* Compact Top-Left Exhibition Header */
+        #ui-overlay {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            color: #f4f4f6;
+            background: var(--glass-bg);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            padding: 9px 12px;
+            border-radius: 10px;
+            pointer-events: none;
+            line-height: 1.35;
+            font-size: 11px;
+            z-index: 10;
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+            max-width: 215px;
+        }
+        #ui-overlay .gallery-title {
+            font-family: 'Cinzel', serif;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--gold);
+            letter-spacing: 0.6px;
+            margin-bottom: 3px;
+            display: block;
+        }
+        .ui-hint {
+            color: rgba(255, 255, 255, 0.72);
+            font-size: 10.5px;
+        }
+
+        /* Upgraded Frosted-Glass D-Pad Controls */
+        #mobile-controls {
+            position: absolute;
+            bottom: 22px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            z-index: 10;
+        }
+        .control-row {
+            display: flex;
+            gap: 16px;
+        }
+        .dir-btn {
+            width: 56px;
+            height: 56px;
+            background: rgba(20, 20, 25, 0.65);
+            border: 1.5px solid rgba(212, 175, 55, 0.4);
+            border-radius: 50%;
+            color: #f5d78e;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+            touch-action: manipulation;
+            transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+        }
+        .dir-btn svg {
+            width: 24px;
+            height: 24px;
+            stroke: currentColor;
+            stroke-width: 2.4;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        .dir-btn:hover {
+            background: rgba(212, 175, 55, 0.2);
+            border-color: var(--gold);
+        }
+        .dir-btn:active {
+            transform: scale(0.92);
+            background: rgba(212, 175, 55, 0.4);
+        }
+
+        /* Moves the Three.js VR button to the bottom right */
+        #VRButton {
+            left: auto !important;
+            right: 20px !important;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top-Left Exhibition Guide -->
+    <div id="ui-overlay">
+        <span class="gallery-title">Lived Experiences Part 1</span>
+        <div class="ui-hint">
+- <strong>Walk:</strong> WASD, Arrows, D-Pad, L-Stick<br>
+- <strong>Look/Turn:</strong> Drag or R-Stick<br>
+- <strong>View:</strong> Click or Trigger picture<br>
+- <strong>Next:</strong> Click or Trigger <strong>→</strong><br>
+- <strong>Audio:</strong> Walk near, Click or Trigger
+        </div>
+    </div>
+
+    <!-- Upgraded Vector SVG On-Screen D-Pad -->
+    <div id="mobile-controls">
+        <div class="dir-btn" id="btn-up" title="Move Forward">
+            <svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"></polyline></svg>
+        </div>
+        <div class="control-row">
+            <div class="dir-btn" id="btn-left" title="Turn Left">
+                <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </div>
+            <div class="dir-btn" id="btn-down" title="Move Backward">
+                <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            </div>
+            <div class="dir-btn" id="btn-right" title="Turn Right">
+                <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { VRButton } from 'three/addons/webxr/VRButton.js';
+        import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
+
+        // ==========================================
+        // 0. ROOM SURFACE JPG TEXTURE CONFIGURATION
+        // ==========================================
+        const ROOM_TEXTURES = {
+            wallJpg:      'images/wall.jpg',
+            wallRepeat:   { x: 8, y: 2 },
+
+            floorJpg:     'images/floor.jpg',
+            floorRepeat:  { x: 10, y: 10 },
+
+            ceilingJpg:   'images/ceiling.jpg',
+            ceilingRepeat:{ x: 8, y: 8 }
+        };
+
+        // ==========================================
+        // 1. GALLERY DATA CONFIGURATION
+        // ==========================================
+        // Update each plaqueImage path to match your actual JPG/PNG plaque files
+        const galleryItems = [
+            {
+                title: "Conversations with My Addiction",
+                image: "images/Tracks.jpg",
+                plaqueImage: "images/plaque-conversations.jpg",
+                audio: "audio/conversations.m4a"
+            },
+            {
+                title: "Lend Me Your Ears",
+                image: "images/Roots.jpg",
+                plaqueImage: "images/plaque-lend-ears.jpg",
+                audio: "audio/lend ears.m4a"
+            },
+            {
+                title: "The Rain",
+                image: "images/Rain.jpg",
+                plaqueImage: "images/plaque-the-rain.jpg",
+                audio: "audio/the rain.m4a"
+            },
+            {
+                title: "Wednesdays",
+                image: "images/Time.jpg",
+                plaqueImage: "images/plaque-wednesdays.jpg",
+                audio: "audio/wednesdays.m4a"
+            },
+            {
+                title: "It's An Inside Job",
+                image: "images/Frontdoor.jpg",
+                plaqueImage: "images/plaque-inside-job.jpg",
+                audio: "audio/inside Job.m4a"
+            },
+            {
+                title: "The Man in the Mirror",
+                image: "images/Maninthemirror.jpg",
+                plaqueImage: "images/plaque-man-mirror.jpg",
+                audio: "audio/man mirror.m4a"
+            },
+            {
+                title: "Remove The Mask Fill The Void",
+                image: "images/Themask.jpg",
+                plaqueImage: "images/plaque-mask.jpg",
+                audio: "audio/mask.m4a"
+            },
+            {
+                title: "Sick As Your Secret",
+                image: "images/Outwithfriends.jpg",
+                plaqueImage: "images/plaque-sick-as-your-secret.jpg",
+                audio: "audio/sick as your secret.m4a"
+            },
+            {
+                title: "Middletown Dreams",
+                image: "images/Curtains.jpg",
+                plaqueImage: "images/plaque-middletown-dreams.jpg",
+                audio: "audio/middletown dreams.m4a"
+            },
+            {
+                title: "My Bench",
+                image: "images/Mybench.jpg",
+                plaqueImage: "images/plaque-my-bench.jpg",
+                audio: "audio/my bench.m4a"
+            },
+            {
+                title: "Addiction — Flip The Mindset",
+                image: "images/Locked.jpg",
+                plaqueImage: "images/plaque-flip-the-mindset.jpg",
+                audio: "audio/flip the mindset.m4a"
+            },
+            {
+                title: "Hopeless To A Miracle",
+                image: "images/Keepfit.jpg",
+                plaqueImage: "images/plaque-marathon-man.jpg",
+                audio: "audio/marathon man.m4a"
+            },
+            {
+                title: "Naked Shame",
+                image: "images/stormont.jpg",
+                plaqueImage: "images/plaque-sean-kane.jpg",
+                audio: "audio/Sean Kane.m4a"
+            },
+            {
+                title: "People Of The Best Kind",
+                image: "images/Hope.jpg",
+                plaqueImage: "images/plaque-best-people.jpg",
+                audio: "audio/best people.m4a"
+            }
+        ];
+
+        // ==========================================
+        // 2. SCENE SETUP, PLAYER RIG & QUEST 3 XR
+        // ==========================================
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x16161d); 
+
+        const playerRig = new THREE.Group();
+        playerRig.position.set(0, 1, -5.2); 
+        scene.add(playerRig);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 1.93, 0); 
+        camera.rotation.order = 'YXZ'; 
+        playerRig.add(camera); 
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.05;
+        renderer.xr.enabled = true;
+        document.body.appendChild(renderer.domElement);
+        document.body.appendChild(VRButton.createButton(renderer));
+
+        const ambientLight = new THREE.AmbientLight(0xfff8ee, 1.0);
+        scene.add(ambientLight);
+
+        const centerLight = new THREE.PointLight(0xffeedd, 1.6, 55);
+        centerLight.position.set(0, 9.2, 0);
+        scene.add(centerLight);
+
+        // ==========================================
+        // 3. ENVIRONMENT & ROOM JPG TEXTURE SYSTEM
+        // ==========================================
+        const roomSize = 40;
+        const wallHeight = 10;
+        const textureLoader = new THREE.TextureLoader();
+        textureLoader.setCrossOrigin('anonymous');
+
+        function loadTiledJpg(url, repeatX, repeatY, onSuccess, onError) {
+            const tex = textureLoader.load(
+                url,
+                (loadedTex) => {
+                    loadedTex.wrapS = THREE.RepeatWrapping;
+                    loadedTex.wrapT = THREE.RepeatWrapping;
+                    loadedTex.repeat.set(repeatX, repeatY);
+                    loadedTex.colorSpace = THREE.SRGBColorSpace;
+                    loadedTex.needsUpdate = true;
+                    if (onSuccess) onSuccess(loadedTex);
+                },
+                undefined,
+                (err) => {
+                    if (onError) onError(err);
+                }
+            );
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(repeatX, repeatY);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        const floorMat = new THREE.MeshStandardMaterial({ 
+            color: 0x3a2d24,
+            roughness: 0.75,
+            metalness: 0.05
+        });
+        const floorGeo = new THREE.PlaneGeometry(roomSize, roomSize);
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        scene.add(floor);
+
+        const ceilingMat = new THREE.MeshStandardMaterial({ 
+            color: 0x18181f,
+            roughness: 0.85,
+            metalness: 0.05
+        });
+        const ceilingGeo = new THREE.PlaneGeometry(roomSize, roomSize);
+        const ceiling = new THREE.Mesh(ceilingGeo, ceilingMat);
+        ceiling.rotation.x = Math.PI / 2;
+        ceiling.position.y = wallHeight;
+        scene.add(ceiling);
+
+        const wallSideMat = new THREE.MeshStandardMaterial({ 
+            color: 0x2a2931,
+            side: THREE.BackSide,
+            roughness: 0.88
+        });
+        loadTiledJpg(
+            ROOM_TEXTURES.wallJpg,
+            ROOM_TEXTURES.wallRepeat.x,
+            ROOM_TEXTURES.wallRepeat.y,
+            (tex) => {
+                wallSideMat.map = tex;
+                wallSideMat.color.setHex(0xffffff);
+                wallSideMat.needsUpdate = true;
+            },
+            () => {
+                wallSideMat.map = null;
+                wallSideMat.color.setHex(0x2a2931);
+                wallSideMat.needsUpdate = true;
+            }
+        );
+
+        const hiddenCapMat = new THREE.MeshBasicMaterial({ visible: false });
+        const roomGeo = new THREE.BoxGeometry(roomSize, wallHeight, roomSize);
+        const roomMaterials = [
+            wallSideMat,
+            wallSideMat,
+            hiddenCapMat,
+            hiddenCapMat,
+            wallSideMat,
+            wallSideMat
+        ];
+        const roomMesh = new THREE.Mesh(roomGeo, roomMaterials);
+        roomMesh.position.y = wallHeight / 2;
+        scene.add(roomMesh);
+
+        function setFloorTextureJpg(jpgUrl, repeatX = ROOM_TEXTURES.floorRepeat.x, repeatY = ROOM_TEXTURES.floorRepeat.y) {
+            loadTiledJpg(
+                jpgUrl,
+                repeatX,
+                repeatY,
+                (tex) => {
+                    floorMat.map = tex;
+                    floorMat.color.setHex(0xffffff);
+                    floorMat.needsUpdate = true;
+                },
+                () => {
+                    floorMat.map = null;
+                    floorMat.color.setHex(0x3a2d24);
+                    floorMat.needsUpdate = true;
+                }
+            );
+        }
+
+        function setCeilingTextureJpg(jpgUrl, repeatX = ROOM_TEXTURES.ceilingRepeat.x, repeatY = ROOM_TEXTURES.ceilingRepeat.y) {
+            loadTiledJpg(
+                jpgUrl,
+                repeatX,
+                repeatY,
+                (tex) => {
+                    ceilingMat.map = tex;
+                    ceilingMat.color.setHex(0xffffff);
+                    ceilingMat.needsUpdate = true;
+                },
+                () => {
+                    ceilingMat.map = null;
+                    ceilingMat.color.setHex(0x18181f);
+                    ceilingMat.needsUpdate = true;
+                }
+            );
+        }
+
+        setFloorTextureJpg(ROOM_TEXTURES.floorJpg, ROOM_TEXTURES.floorRepeat.x, ROOM_TEXTURES.floorRepeat.y);
+        setCeilingTextureJpg(ROOM_TEXTURES.ceilingJpg, ROOM_TEXTURES.ceilingRepeat.x, ROOM_TEXTURES.ceilingRepeat.y);
+
+        const woodTexture = textureLoader.load('https://threejs.org/examples/textures/hardwood2_diffuse.jpg');
+        woodTexture.wrapS = THREE.RepeatWrapping;
+        woodTexture.wrapT = THREE.RepeatWrapping;
+        woodTexture.colorSpace = THREE.SRGBColorSpace;
+
+        const woodRoughness = textureLoader.load('https://threejs.org/examples/textures/hardwood2_roughness.jpg');
+        woodRoughness.wrapS = THREE.RepeatWrapping;
+        woodRoughness.wrapT = THREE.RepeatWrapping;
+
+        // ==========================================
+        // 4. HUMBLE MUSEUM FRAME & PLAQUE SYSTEM
+        // ==========================================
+        const plainWoodMat = new THREE.MeshStandardMaterial({
+            map: woodTexture,
+            roughnessMap: woodRoughness,
+            color: 0x5a3d2b,
+            roughness: 0.6,
+            metalness: 0.05
+        });
+
+        const creamMatboardMat = new THREE.MeshStandardMaterial({
+            color: 0xf4efe6,
+            roughness: 0.9,
+            metalness: 0.0
+        });
+
+        function createOrnateArtworkFrame(imageUrl) {
+            const frameGroup = new THREE.Group();
+            const artWidth = 2.85;
+            const artHeight = 2.85;
+            const matMargin = 0.22;
+            const outerWidth = artWidth + matMargin * 2;
+            const outerHeight = artHeight + matMargin * 2;
+            const mouldingWidth = 0.12;
+            const mouldingDepth = 0.10;
+
+            const matboardGeo = new THREE.BoxGeometry(outerWidth, outerHeight, 0.03);
+            const matboardMesh = new THREE.Mesh(matboardGeo, creamMatboardMat);
+            matboardMesh.position.z = 0.015;
+            frameGroup.add(matboardMesh);
+
+            const topBottomGeo = new THREE.BoxGeometry(outerWidth + mouldingWidth * 2, mouldingWidth, mouldingDepth);
+            const leftRightGeo = new THREE.BoxGeometry(mouldingWidth, outerHeight, mouldingDepth);
+
+            const topBar = new THREE.Mesh(topBottomGeo, plainWoodMat);
+            topBar.position.set(0, outerHeight / 2 + mouldingWidth / 2, mouldingDepth / 2);
+            frameGroup.add(topBar);
+
+            const bottomBar = new THREE.Mesh(topBottomGeo, plainWoodMat);
+            bottomBar.position.set(0, -outerHeight / 2 - mouldingWidth / 2, mouldingDepth / 2);
+            frameGroup.add(bottomBar);
+
+            const leftBar = new THREE.Mesh(leftRightGeo, plainWoodMat);
+            leftBar.position.set(-outerWidth / 2 - mouldingWidth / 2, 0, mouldingDepth / 2);
+            frameGroup.add(leftBar);
+
+            const rightBar = new THREE.Mesh(leftRightGeo, plainWoodMat);
+            rightBar.position.set(outerWidth / 2 + mouldingWidth / 2, 0, mouldingDepth / 2);
+            frameGroup.add(rightBar);
+
+            const artGeo = new THREE.PlaneGeometry(artWidth, artHeight);
+            const artMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            textureLoader.load(
+                imageUrl,
+                (tex) => {
+                    tex.colorSpace = THREE.SRGBColorSpace;
+                    artMat.map = tex;
+                    artMat.needsUpdate = true;
+                },
+                undefined,
+                () => {
+                    artMat.color.setHex(0x3a3a45);
+                }
+            );
+            const artMesh = new THREE.Mesh(artGeo, artMat);
+            artMesh.position.z = 0.035;
+            frameGroup.add(artMesh);
+
+            frameGroup.userData.frameMeshes = [matboardMesh, topBar, bottomBar, leftBar, rightBar, artMesh];
+            return frameGroup;
+        }
+
+        function create3DAudioButtonTexture(isPlaying) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = isPlaying ? '#4a3825' : '#222228';
+            ctx.beginPath();
+            ctx.roundRect(8, 8, canvas.width - 16, canvas.height - 16, 24);
+            ctx.fill();
+
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = isPlaying ? '#d4af37' : '#55555d';
+            ctx.stroke();
+
+            ctx.fillStyle = isPlaying ? '#d4af37' : '#cccccc';
+            ctx.beginPath();
+            ctx.arc(68, 64, 28, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#111115';
+            if (isPlaying) {
+                ctx.fillRect(58, 50, 7, 28);
+                ctx.fillRect(71, 50, 7, 28);
+            } else {
+                ctx.beginPath();
+                ctx.moveTo(60, 48);
+                ctx.lineTo(80, 64);
+                ctx.lineTo(60, 80);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            ctx.font = 'bold 26px "Plus Jakarta Sans", sans-serif';
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(isPlaying ? 'PLAYING AUDIO...' : 'LISTEN TO STORY', 118, 65);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        function createNextArrowTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#e6e8ec';
+            ctx.beginPath();
+            ctx.roundRect(12, 14, canvas.width - 24, canvas.height - 28, 28);
+            ctx.fill();
+
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#b88b1e';
+            ctx.stroke();
+
+            ctx.strokeStyle = '#0e0e12';
+            ctx.fillStyle = '#0e0e12';
+            ctx.lineWidth = 10;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            ctx.beginPath();
+            ctx.moveTo(68, 64);
+            ctx.lineTo(168, 64);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(148, 38);
+            ctx.lineTo(186, 64);
+            ctx.lineTo(148, 90);
+            ctx.closePath();
+            ctx.fill();
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        const btnTexIdle = create3DAudioButtonTexture(false);
+        const btnTexPlaying = create3DAudioButtonTexture(true);
+        const nextArrowTex = createNextArrowTexture();
+
+        // ==========================================
+        // 4.5. TOP BANNER IMAGE
+        // ==========================================
+        const bannerWidth = 14.2;
+        const bannerHeight = bannerWidth / (3000 / 884);
+
+        const bannerGeo = new THREE.PlaneGeometry(bannerWidth, bannerHeight);
+        const bannerMat = new THREE.MeshBasicMaterial({ 
+            map: textureLoader.load('images/Journey Download.png'), 
+            side: THREE.DoubleSide 
+        });
+
+        const bannerMesh = new THREE.Mesh(bannerGeo, bannerMat);
+        bannerMesh.position.set(0, 7.61, -19.88);
+        scene.add(bannerMesh);
+
+        // ==========================================
+        // 4.6. INTRO AUDIO BUTTON
+        // ==========================================
+        const interactiveButtons = [];
+        const interactiveFrames = [];
+        const introAudio = new Audio("audio/intro.m4a");
+        introAudio.preload = 'auto';
+
+        function createIntroCardTexture(isPlaying = false) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 192;
+            const ctx = canvas.getContext('2d');
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = isPlaying ? '#f2ece1' : '#e6e8ec';
+            ctx.beginPath();
+            ctx.roundRect(10, 10, canvas.width - 20, canvas.height - 20, 28);
+            ctx.fill();
+
+            ctx.lineWidth = isPlaying ? 5 : 3;
+            ctx.strokeStyle = isPlaying ? '#b88b1e' : '#b8bec8';
+            ctx.stroke();
+
+            ctx.fillStyle = isPlaying ? '#d4af37' : '#d0d4dc';
+            ctx.beginPath();
+            ctx.arc(88, 96, 36, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#111115';
+            if (isPlaying) {
+                ctx.fillRect(76, 79, 8, 34);
+                ctx.fillRect(92, 79, 8, 34);
+            } else {
+                ctx.beginPath();
+                ctx.moveTo(80, 77);
+                ctx.lineTo(104, 96);
+                ctx.lineTo(80, 115);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            ctx.fillStyle = '#0e0e12';
+            ctx.font = 'bold 42px "Plus Jakarta Sans", sans-serif';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(isPlaying ? 'Playing Intro...' : 'Intro', 146, 98);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        const introTexIdle = createIntroCardTexture(false);
+        const introTexPlaying = createIntroCardTexture(true);
+
+        const introBtnGroup = new THREE.Group();
+
+        const introBtnMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(2.6, 0.98, 0.14),
+            new THREE.MeshStandardMaterial({
+                color: 0xe6e8ec,
+                roughness: 0.65,
+                metalness: 0.05
+            })
+        );
+        introBtnMesh.userData = { isIntroButton: true };
+
+        const introCardMat = new THREE.MeshBasicMaterial({
+            map: introTexIdle,
+            transparent: true
+        });
+        const introCardMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(2.56, 0.96),
+            introCardMat
+        );
+        introCardMesh.position.z = 0.075;
+
+        introBtnGroup.add(introBtnMesh, introCardMesh);
+        introBtnGroup.position.set(9.8, 7.61, -19.8);
+        introBtnGroup.rotation.y = 0;
+
+        scene.add(introBtnGroup);
+        interactiveButtons.push(introBtnMesh);
+
+        // ==========================================
+        // 5. PLACE ARTWORKS, IMAGE PLAQUES & 3D AUDIO BUTTONS
+        // ==========================================
+        const exhibitStations = [];
+
+        const wallDistribution = [
+            { count: 4, wall: 'north' },
+            { count: 3, wall: 'east'  },
+            { count: 4, wall: 'south' },
+            { count: 3, wall: 'west'  }
+        ];
+
+        let itemIndex = 0;
+        const wallOffset = (roomSize / 2) - 0.15;
+
+        wallDistribution.forEach(({ count, wall }) => {
+            for (let i = 0; i < count; i++) {
+                if (itemIndex >= galleryItems.length) break;
+                const item = galleryItems[itemIndex];
+
+                const stationGroup = new THREE.Group();
+                const spread = roomSize - 8;
+                const offsetAlongWall = -spread / 2 + (i + 0.5) * (spread / count);
+
+                if (wall === 'north') {
+                    stationGroup.position.set(offsetAlongWall, 3.3, -wallOffset);
+                    stationGroup.rotation.y = 0;
+                } else if (wall === 'east') {
+                    stationGroup.position.set(wallOffset, 3.3, offsetAlongWall);
+                    stationGroup.rotation.y = -Math.PI / 2;
+                } else if (wall === 'south') {
+                    stationGroup.position.set(-offsetAlongWall, 3.3, wallOffset);
+                    stationGroup.rotation.y = Math.PI;
+                } else if (wall === 'west') {
+                    stationGroup.position.set(-wallOffset, 3.3, -offsetAlongWall);
+                    stationGroup.rotation.y = Math.PI / 2;
+                }
+
+                const ornateFrame = createOrnateArtworkFrame(item.image);
+                ornateFrame.position.set(-1.85, 0, 0);
+                stationGroup.add(ornateFrame);
+
+                // Right-pointing arrow just below each picture
+                const nextArrowGeo = new THREE.PlaneGeometry(0.96, 0.48);
+                const nextArrowMat = new THREE.MeshBasicMaterial({ map: nextArrowTex, transparent: true });
+                const nextArrowMesh = new THREE.Mesh(nextArrowGeo, nextArrowMat);
+                nextArrowMesh.position.set(-1.85, -2, 0.04);
+                stationGroup.add(nextArrowMesh);
+
+                const plaqueGroup = new THREE.Group();
+                plaqueGroup.position.set(1.75, 0, 0); // Aligned vertically (y = 0) with the picture frame
+
+                const plaqueBackingGeo = new THREE.BoxGeometry(2.68, 3.53, 0.04); // Matches picture frame outer height (3.53)
+                const plaqueBacking = new THREE.Mesh(plaqueBackingGeo, plainWoodMat);
+                plaqueBacking.position.z = 0.01;
+                plaqueGroup.add(plaqueBacking);
+
+                const plaqueGeo = new THREE.PlaneGeometry(2.58, 3.43); // Keeps the same 0.05 border all around
+                const plaqueMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                textureLoader.load(
+                    item.plaqueImage,
+                    (tex) => {
+                        tex.colorSpace = THREE.SRGBColorSpace;
+                        plaqueMat.map = tex;
+                        plaqueMat.needsUpdate = true;
+                    },
+                    undefined,
+                    () => {
+                        plaqueMat.color.setHex(0x3a3a45);
+                    }
+                );
+                const plaqueMesh = new THREE.Mesh(plaqueGeo, plaqueMat);
+                plaqueMesh.position.z = 0.035;
+                plaqueGroup.add(plaqueMesh);
+                stationGroup.add(plaqueGroup);
+
+                const btnGroup = new THREE.Group();
+                btnGroup.position.set(1.75, -2.0, 0.04);
+
+                const btnFaceGeo = new THREE.PlaneGeometry(1.6, 0.38);
+                const btnFaceMat = new THREE.MeshBasicMaterial({ map: btnTexIdle, transparent: true });
+                const btnFaceMesh = new THREE.Mesh(btnFaceGeo, btnFaceMat);
+                btnFaceMesh.position.z = 0.02;
+                btnGroup.add(btnFaceMesh);
+
+                stationGroup.add(btnGroup);
+                scene.add(stationGroup);
+
+                const narrationAudio = new Audio(item.audio);
+                narrationAudio.preload = 'auto';
+
+                const currentStationIndex = exhibitStations.length;
+                const stationData = {
+                    index: currentStationIndex,
+                    group: stationGroup,
+                    audio: narrationAudio,
+                    title: item.title || "Untitled",
+                    btnMesh: btnFaceMesh,
+                    btnGroup: btnGroup,
+                    manuallyPaused: false
+                };
+
+                btnFaceMesh.userData.station = stationData;
+                interactiveButtons.push(btnFaceMesh);
+
+                nextArrowMesh.userData.nextFromStation = stationData;
+                interactiveButtons.push(nextArrowMesh);
+
+                (ornateFrame.userData.frameMeshes || []).forEach((fm) => {
+                    fm.userData.station = stationData;
+                    interactiveFrames.push(fm);
+                });
+
+                exhibitStations.push(stationData);
+
+                itemIndex++;
+            }
+        });
+
+        // ==========================================
+        // 5B. HUMBLE WOODEN BENCHES & SIMPLE FERNS
+        // ==========================================
+        const colliders = [];
+
+        function createHumbleBench() {
+            const bench = new THREE.Group();
+            const length = 3.2;
+            const depth = 0.9;
+
+            const seatGeo = new THREE.BoxGeometry(length, 0.08, depth);
+            const seatMesh = new THREE.Mesh(seatGeo, plainWoodMat);
+            seatMesh.position.y = 0.45;
+            bench.add(seatMesh);
+
+            const legGeo = new THREE.BoxGeometry(0.08, 0.45, 0.08);
+            const legX = (length / 2) - 0.2;
+            const legZ = (depth / 2) - 0.15;
+
+            [
+                [-legX, -legZ],
+                [legX, -legZ],
+                [-legX, legZ],
+                [legX, legZ]
+            ].forEach(([lx, lz]) => {
+                const leg = new THREE.Mesh(legGeo, plainWoodMat);
+                leg.position.set(lx, 0.225, lz);
+                bench.add(leg);
+            });
+
+            return bench;
+        }
+
+        function createSimpleFern() {
+            const fern = new THREE.Group();
+
+            const potGeo = new THREE.CylinderGeometry(0.36, 0.25, 0.58, 18);
+            const potMat = new THREE.MeshStandardMaterial({ color: 0x5c4738, roughness: 0.8 });
+            const pot = new THREE.Mesh(potGeo, potMat);
+            pot.position.y = 0.29;
+            fern.add(pot);
+
+            const soilGeo = new THREE.CylinderGeometry(0.33, 0.33, 0.04, 16);
+            const soilMat = new THREE.MeshStandardMaterial({ color: 0x261d17, roughness: 0.95 });
+            const soil = new THREE.Mesh(soilGeo, soilMat);
+            soil.position.y = 0.56;
+            fern.add(soil);
+
+            function createFrondGeometry(length, width, arch) {
+                const segsY = 7;
+                const geo = new THREE.PlaneGeometry(width, length, 2, segsY);
+                geo.translate(0, length / 2, 0);
+
+                const pos = geo.attributes.position;
+                for (let i = 0; i < pos.count; i++) {
+                    const y = pos.getY(i);
+                    const t = y / length;
+                    const taper = Math.sin(Math.pow(t, 0.72) * Math.PI);
+                    pos.setX(i, pos.getX(i) * (0.18 + 0.82 * taper));
+                    pos.setZ(i, Math.pow(t, 1.8) * arch);
+                }
+                geo.computeVertexNormals();
+                return geo;
+            }
+
+            const darkLeafMat = new THREE.MeshStandardMaterial({
+                color: 0x3b7a3d,
+                roughness: 0.65,
+                side: THREE.DoubleSide
+            });
+            const brightLeafMat = new THREE.MeshStandardMaterial({
+                color: 0x529e52,
+                roughness: 0.6,
+                side: THREE.DoubleSide
+            });
+
+            const rings = [
+                { count: 5, length: 0.68, width: 0.18, tilt: 0.30, arch: 0.14, y: 0.54, mat: brightLeafMat, phase: 0.2 },
+                { count: 8, length: 0.86, width: 0.22, tilt: 0.68, arch: 0.26, y: 0.52, mat: darkLeafMat,   phase: 0.5 },
+                { count: 9, length: 0.95, width: 0.24, tilt: 1.04, arch: 0.36, y: 0.50, mat: brightLeafMat, phase: 0.1 }
+            ];
+
+            rings.forEach((ring) => {
+                const frondGeo = createFrondGeometry(ring.length, ring.width, ring.arch);
+                for (let i = 0; i < ring.count; i++) {
+                    const angle = (i / ring.count) * Math.PI * 2 + ring.phase;
+                    const holder = new THREE.Group();
+                    holder.position.y = ring.y;
+                    holder.rotation.y = angle;
+
+                    const leaf = new THREE.Mesh(frondGeo, ring.mat);
+                    leaf.rotation.x = ring.tilt;
+                    holder.add(leaf);
+                    fern.add(holder);
+                }
+            });
+
+            return fern;
+        }
+
+        const benchLocations = [
+            { x: 0, z: -8, rotY: 0 },
+            { x: 0, z: 8,  rotY: Math.PI },
+            { x: 8, z: 0,  rotY: -Math.PI / 2 },
+            { x: -8, z: 0, rotY: Math.PI / 2 }
+        ];
+
+        benchLocations.forEach(({ x, z, rotY }) => {
+            const bench = createHumbleBench();
+            bench.position.set(x, 0, z);
+            bench.rotation.y = rotY;
+            scene.add(bench);
+            colliders.push({ x, z, radius: 1.45 });
+        });
+
+        const fernLocations = [
+            { x: -7, z: -7 },
+            { x: 7,  z: -7 },
+            { x: -7, z: 7 },
+            { x: 7,  z: 7 }
+        ];
+
+        fernLocations.forEach(({ x, z }) => {
+            const fern = createSimpleFern();
+            fern.position.set(x, 0, z);
+            scene.add(fern);
+            colliders.push({ x, z, radius: 0.85 });
+        });
+
+        // ==========================================
+        // 6. AUDIO CONTROLLER (3D BUTTONS & PROXIMITY)
+        // ==========================================
+        const bgMusic = new Audio('audio/background.mp3');
+        bgMusic.loop = true;
+        bgMusic.volume = 0.16;
+        let bgmEnabled = true;
+
+        let audioUnlocked = false;
+        let activeStation = null;
+
+        function unlockAudio() {
+            if (audioUnlocked) return;
+            audioUnlocked = true;
+            if (bgmEnabled) {
+                bgMusic.play().catch(() => {});
+            }
+        }
+
+        function syncAudioUI() {
+            const introPlaying = !introAudio.paused;
+            introCardMat.map = introPlaying ? introTexPlaying : introTexIdle;
+            introCardMat.needsUpdate = true;
+
+            let anyStationPlaying = false;
+            exhibitStations.forEach((st) => {
+                const isThisPlaying = (st === activeStation && !st.audio.paused);
+                if (isThisPlaying) anyStationPlaying = true;
+                st.btnMesh.material.map = isThisPlaying ? btnTexPlaying : btnTexIdle;
+                st.btnMesh.material.needsUpdate = true;
+            });
+
+            if (bgmEnabled) {
+                if (introPlaying || anyStationPlaying) {
+                    bgMusic.volume = 0.04;
+                } else {
+                    bgMusic.volume = 0.16;
+                }
+            }
+        }
+
+        function stopIntroAudio() {
+            if (!introAudio.paused) {
+                introAudio.pause();
+                introAudio.currentTime = 0;
+            }
+        }
+
+        function toggleIntroAudio() {
+            unlockAudio();
+
+            if (activeStation && !activeStation.audio.paused) {
+                activeStation.audio.pause();
+                activeStation.audio.currentTime = 0;
+            }
+
+            if (introAudio.paused) {
+                introAudio.play().then(syncAudioUI).catch((err) => {
+                    console.warn("Intro audio playback issue:", err);
+                });
+            } else {
+                introAudio.pause();
+                syncAudioUI();
+            }
+        }
+
+        function toggleStationAudio(station) {
+            unlockAudio();
+            if (!station) return;
+
+            stopIntroAudio();
+
+            if (activeStation && activeStation !== station) {
+                activeStation.audio.pause();
+                activeStation.audio.currentTime = 0;
+                activeStation.manuallyPaused = false;
+            }
+
+            activeStation = station;
+
+            if (station.audio.paused) {
+                station.manuallyPaused = false;
+                station.audio.play().then(syncAudioUI).catch((err) => {
+                    console.warn("Audio playback issue:", err);
+                });
+            } else {
+                station.manuallyPaused = true;
+                station.audio.pause();
+                syncAudioUI();
+            }
+        }
+
+        introAudio.addEventListener('ended', () => {
+            introAudio.currentTime = 0;
+            syncAudioUI();
+        });
+        introAudio.addEventListener('play', syncAudioUI);
+        introAudio.addEventListener('pause', syncAudioUI);
+
+        exhibitStations.forEach((st) => {
+            st.audio.addEventListener('ended', () => {
+                st.manuallyPaused = true;
+                syncAudioUI();
+            });
+            st.audio.addEventListener('play', syncAudioUI);
+            st.audio.addEventListener('pause', syncAudioUI);
+        });
+
+        function updateProximityAudio() {
+            if (!audioUnlocked) return;
+
+            const playerPos = new THREE.Vector3();
+            camera.getWorldPosition(playerPos);
+
+            let closestStation = null;
+            let minDistance = Infinity;
+            const triggerDistance = 5.0;
+
+            for (const station of exhibitStations) {
+                const dist = playerPos.distanceTo(station.group.position);
+                if (dist > triggerDistance + 1.5) {
+                    station.manuallyPaused = false;
+                }
+                if (dist < triggerDistance && dist < minDistance) {
+                    minDistance = dist;
+                    closestStation = station;
+                }
+            }
+
+            if (closestStation !== activeStation) {
+                if (activeStation) {
+                    activeStation.audio.pause();
+                    activeStation.audio.currentTime = 0;
+                    activeStation.manuallyPaused = false;
+                }
+
+                activeStation = closestStation;
+
+                if (activeStation && !activeStation.manuallyPaused) {
+                    stopIntroAudio();
+                    activeStation.audio.play().catch(() => {});
+                }
+                syncAudioUI();
+            }
+        }
+
+        // ==========================================
+        // 7. CONTROLS, VIEW FOCUS, RAYCASTER & QUEST 3 XR
+        // ==========================================
+        const moveState = { forward: false, backward: false, left: false, right: false };
+        const raycaster = new THREE.Raycaster();
+        const pointerNDC = new THREE.Vector2();
+        const tempMatrix = new THREE.Matrix4();
+
+        const viewTransition = {
+            active: false,
+            targetPos: new THREE.Vector3(),
+            targetYaw: 0
+        };
+
+        function cancelViewTransition() {
+            viewTransition.active = false;
+        }
+
+        function normalizeAngle(angle) {
+            let a = angle;
+            while (a > Math.PI) a -= Math.PI * 2;
+            while (a < -Math.PI) a += Math.PI * 2;
+            return a;
+        }
+
+        function focusOnStation(station) {
+            if (!station) return;
+            unlockAudio();
+
+            const localViewPoint = new THREE.Vector3(-0.05, 0, 3);
+            const worldViewPoint = station.group.localToWorld(localViewPoint);
+
+            const boundaryLimit = (roomSize / 2) - 1.6;
+            worldViewPoint.x = Math.max(-boundaryLimit, Math.min(boundaryLimit, worldViewPoint.x));
+            worldViewPoint.z = Math.max(-boundaryLimit, Math.min(boundaryLimit, worldViewPoint.z));
+            worldViewPoint.y = playerRig.position.y;
+
+            const stationForward = new THREE.Vector3(0, 0, 1).applyAxisAngle(
+                new THREE.Vector3(0, 1, 0),
+                station.group.rotation.y
+            );
+            const desiredYaw = Math.atan2(stationForward.x, stationForward.z);
+
+            viewTransition.targetPos.copy(worldViewPoint);
+            viewTransition.targetYaw = desiredYaw;
+            viewTransition.active = true;
+        }
+
+        function focusNextStationClockwise(currentStation) {
+            if (!currentStation || exhibitStations.length === 0) return;
+            const nextIndex = (currentStation.index + 1) % exhibitStations.length;
+            focusOnStation(exhibitStations[nextIndex]);
+        }
+
+        function handle3DButtonHit(hitObj) {
+            if (!hitObj) return false;
+            if (hitObj.userData.isIntroButton) {
+                toggleIntroAudio();
+                return true;
+            }
+            if (hitObj.userData.nextFromStation) {
+                focusNextStationClockwise(hitObj.userData.nextFromStation);
+                return true;
+            }
+            if (hitObj.userData.station) {
+                toggleStationAudio(hitObj.userData.station);
+                return true;
+            }
+            return false;
+        }
+
+        function triggerRaycastFromSpace(origin, direction) {
+            raycaster.ray.origin.copy(origin);
+            raycaster.ray.direction.copy(direction).normalize();
+
+            const btnHits = raycaster.intersectObjects(interactiveButtons);
+            if (btnHits.length > 0 && btnHits[0].distance < 28) {
+                handle3DButtonHit(btnHits[0].object);
+                return;
+            }
+
+            const frameHits = raycaster.intersectObjects(interactiveFrames);
+            if (frameHits.length > 0 && frameHits[0].distance < 28) {
+                focusOnStation(frameHits[0].object.userData.station);
+            }
+        }
+
+        // Meta Quest 3 Controller Models, Laser Rays & Trigger Clicking
+        const controllerModelFactory = new XRControllerModelFactory();
+
+        function buildXRController(index) {
+            const controller = renderer.xr.getController(index);
+
+            const lineGeo = new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(0, 0, 0),
+                new THREE.Vector3(0, 0, -5)
+            ]);
+            const lineMat = new THREE.LineBasicMaterial({ color: 0xd4af37 });
+            const rayLine = new THREE.Line(lineGeo, lineMat);
+            rayLine.name = 'ray';
+            controller.add(rayLine);
+
+            controller.addEventListener('selectstart', () => {
+                unlockAudio();
+                cancelViewTransition();
+                const origin = new THREE.Vector3().setFromMatrixPosition(controller.matrixWorld);
+                tempMatrix.identity().extractRotation(controller.matrixWorld);
+                const direction = new THREE.Vector3(0, 0, -1).applyMatrix4(tempMatrix);
+                triggerRaycastFromSpace(origin, direction);
+            });
+
+            playerRig.add(controller);
+
+            const grip = renderer.xr.getControllerGrip(index);
+            grip.add(controllerModelFactory.createControllerModel(grip));
+            playerRig.add(grip);
+
+            return controller;
+        }
+
+        buildXRController(0);
+        buildXRController(1);
+
+        let vrHeightOffset = 2; // Meters above (+) or below (-) real-world floor height
+
+        renderer.xr.addEventListener('sessionstart', () => {
+            playerRig.position.y = vrHeightOffset;
+        });
+        renderer.xr.addEventListener('sessionend', () => {
+            playerRig.position.y = 0;
+        });
+
+        window.addEventListener('keydown', (e) => {
+            unlockAudio();
+            if (e.code === 'KeyW' || e.code === 'ArrowUp') { moveState.forward = true; cancelViewTransition(); }
+            if (e.code === 'KeyS' || e.code === 'ArrowDown') { moveState.backward = true; cancelViewTransition(); }
+            if (e.code === 'KeyA' || e.code === 'ArrowLeft') { moveState.left = true; cancelViewTransition(); }
+            if (e.code === 'KeyD' || e.code === 'ArrowRight') { moveState.right = true; cancelViewTransition(); }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'KeyW' || e.code === 'ArrowUp') moveState.forward = false;
+            if (e.code === 'KeyS' || e.code === 'ArrowDown') moveState.backward = false;
+            if (e.code === 'KeyA' || e.code === 'ArrowLeft') moveState.left = false;
+            if (e.code === 'KeyD' || e.code === 'ArrowRight') moveState.right = false;
+        });
+
+        function bindDpadButton(id, dirKey) {
+            const btn = document.getElementById(id);
+            const start = (e) => { e.preventDefault(); unlockAudio(); cancelViewTransition(); moveState[dirKey] = true; };
+            const end = (e) => { e.preventDefault(); moveState[dirKey] = false; };
+
+            btn.addEventListener('pointerdown', start);
+            btn.addEventListener('pointerup', end);
+            btn.addEventListener('pointerleave', end);
+            btn.addEventListener('pointercancel', end);
+        }
+
+        bindDpadButton('btn-up', 'forward');
+        bindDpadButton('btn-down', 'backward');
+        bindDpadButton('btn-left', 'left');
+        bindDpadButton('btn-right', 'right');
+
+        let isDragging = false;
+        let dragDistance = 0;
+        let prevPointer = { x: 0, y: 0 };
+
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+            unlockAudio();
+            isDragging = true;
+            dragDistance = 0;
+            prevPointer.x = e.clientX;
+            prevPointer.y = e.clientY;
+        });
+
+        window.addEventListener('pointermove', (e) => {
+            if (!isDragging) {
+                pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+                pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+                raycaster.setFromCamera(pointerNDC, camera);
+                const btnHits = raycaster.intersectObjects(interactiveButtons);
+                const frameHits = raycaster.intersectObjects(interactiveFrames);
+                const isHoveringInteractive =
+                    (btnHits.length > 0 && btnHits[0].distance < 28) ||
+                    (frameHits.length > 0 && frameHits[0].distance < 28);
+                renderer.domElement.style.cursor = isHoveringInteractive ? 'pointer' : 'grab';
+                return;
+            }
+
+            if (renderer.xr.isPresenting) return;
+            const dx = e.clientX - prevPointer.x;
+            const dy = e.clientY - prevPointer.y;
+            dragDistance += Math.hypot(dx, dy);
+            if (dragDistance > 4) {
+                cancelViewTransition();
+            }
+            prevPointer.x = e.clientX;
+            prevPointer.y = e.clientY;
+
+            playerRig.rotation.y -= dx * 0.004;
+            camera.rotation.x = Math.max(-Math.PI / 3, Math.min(Math.PI / 3, camera.rotation.x - dy * 0.004));
+        });
+
+        window.addEventListener('pointerup', (e) => {
+            if (isDragging && dragDistance < 8 && e.target === renderer.domElement) {
+                pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+                pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+                raycaster.setFromCamera(pointerNDC, camera);
+
+                const btnHits = raycaster.intersectObjects(interactiveButtons);
+                if (btnHits.length > 0 && btnHits[0].distance < 28) {
+                    handle3DButtonHit(btnHits[0].object);
+                } else {
+                    const frameHits = raycaster.intersectObjects(interactiveFrames);
+                    if (frameHits.length > 0 && frameHits[0].distance < 28) {
+                        focusOnStation(frameHits[0].object.userData.station);
+                    }
+                }
+            }
+            isDragging = false;
+        });
+
+        // ==========================================
+        // 8. ANIMATION LOOP, COLLISIONS & RESIZE
+        // ==========================================
+        const clock = new THREE.Clock();
+        const moveSpeed = 6.0;
+        const turnSpeed = 1.6;
+        const boundaryLimit = (roomSize / 2) - 1.6;
+
+        function applyMovementBoundsAndCollisions() {
+            playerRig.position.x = Math.max(-boundaryLimit, Math.min(boundaryLimit, playerRig.position.x));
+            playerRig.position.z = Math.max(-boundaryLimit, Math.min(boundaryLimit, playerRig.position.z));
+
+            for (const col of colliders) {
+                const dx = playerRig.position.x - col.x;
+                const dz = playerRig.position.z - col.z;
+                const dist = Math.hypot(dx, dz);
+                if (dist < col.radius && dist > 0.001) {
+                    const overlap = col.radius - dist;
+                    playerRig.position.x += (dx / dist) * overlap;
+                    playerRig.position.z += (dz / dist) * overlap;
+                }
+            }
+        }
+
+        function handleVRControllers(delta) {
+            const session = renderer.xr.getSession();
+            if (!session) return;
+
+            let movedOrTurned = false;
+
+            for (const source of session.inputSources) {
+                if (!source.gamepad) continue;
+                const axes = source.gamepad.axes;
+                const rawX = axes.length > 2 ? axes[2] : (axes[0] || 0);
+                const rawY = axes.length > 3 ? axes[3] : (axes[1] || 0);
+                const stickX = Math.abs(rawX) > 0.15 ? rawX : 0;
+                const stickY = Math.abs(rawY) > 0.15 ? rawY : 0;
+
+                if (stickX !== 0 || stickY !== 0) {
+                    movedOrTurned = true;
+                }
+
+                if (source.handedness === 'left') {
+                    const forward = new THREE.Vector3();
+                    camera.getWorldDirection(forward);
+                    forward.y = 0;
+                    forward.normalize();
+
+                    const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+
+                    if (stickY !== 0) {
+                        playerRig.position.addScaledVector(forward, -stickY * moveSpeed * delta);
+                    }
+                    if (stickX !== 0) {
+                        playerRig.position.addScaledVector(right, stickX * moveSpeed * delta);
+                    }
+                } else if (source.handedness === 'right') {
+                    if (stickX !== 0) {
+                        playerRig.rotation.y -= stickX * turnSpeed * delta;
+                    }
+                }
+            }
+
+            if (movedOrTurned) {
+                cancelViewTransition();
+                applyMovementBoundsAndCollisions();
+            }
+        }
+
+        renderer.setAnimationLoop(() => {
+            const delta = clock.getDelta();
+
+            if (viewTransition.active && !renderer.xr.isPresenting) {
+                const lerpAlpha = Math.min(1, delta * 5.5);
+                playerRig.position.lerp(viewTransition.targetPos, lerpAlpha);
+
+                const yawDiff = normalizeAngle(viewTransition.targetYaw - playerRig.rotation.y);
+                playerRig.rotation.y = normalizeAngle(playerRig.rotation.y + yawDiff * lerpAlpha);
+                camera.rotation.x += (0 - camera.rotation.x) * lerpAlpha;
+
+                if (
+                    playerRig.position.distanceTo(viewTransition.targetPos) < 0.03 &&
+                    Math.abs(yawDiff) < 0.01 &&
+                    Math.abs(camera.rotation.x) < 0.01
+                ) {
+                    playerRig.position.copy(viewTransition.targetPos);
+                    playerRig.rotation.y = viewTransition.targetYaw;
+                    camera.rotation.x = 0;
+                    viewTransition.active = false;
+                }
+            } else {
+                if (renderer.xr.isPresenting) {
+                    handleVRControllers(delta);
+                }
+
+                if (moveState.left) playerRig.rotation.y += turnSpeed * delta;
+                if (moveState.right) playerRig.rotation.y -= turnSpeed * delta;
+
+                if (moveState.forward || moveState.backward) {
+                    const dir = new THREE.Vector3();
+                    camera.getWorldDirection(dir);
+                    dir.y = 0;
+                    dir.normalize();
+
+                    const sign = moveState.forward ? 1 : -1;
+                    playerRig.position.addScaledVector(dir, sign * moveSpeed * delta);
+                    applyMovementBoundsAndCollisions();
+                }
+            }
+
+            exhibitStations.forEach((st) => {
+                if (st === activeStation && !st.audio.paused) {
+                    const elapsed = clock.getElapsedTime();
+                    const pulse = 1 + Math.sin(elapsed * 5) * 0.03;
+                    st.btnGroup.scale.set(pulse, pulse, 1);
+                } else {
+                    st.btnGroup.scale.set(1, 1, 1);
+                }
+            });
+
+            updateProximityAudio();
+            renderer.render(scene, camera);
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
